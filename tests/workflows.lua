@@ -141,6 +141,24 @@ local function diagnostics()
     check(not vim.diagnostic.config().virtual_text, "diagnostics toggle did not restore the default")
 end
 
+local function xcode_formatter()
+    if vim.fn.has "mac" == 0 then
+        return
+    end
+    local conform = require "conform"
+    local path = vim.env.PATH
+    local xcrun = root .. "/xcrun"
+    vim.fn.writefile({ "#!/bin/sh", "exit 1" }, xcrun)
+    vim.fn.setfperm(xcrun, "rwx------")
+    vim.env.PATH = root
+    local unavailable = conform.get_formatter_info "clang-format"
+    vim.fn.writefile({ "#!/bin/sh", "echo /usr/bin/true" }, xcrun)
+    local recovered = conform.get_formatter_info "clang-format"
+    vim.env.PATH = path
+    check(not unavailable.available, "unexpected clang-format in an empty toolchain")
+    check(recovered.available and recovered.command == "/usr/bin/true", "Xcode lookup did not recover")
+end
+
 local function run()
     check(vim.v.errmsg == "", "startup error: " .. vim.v.errmsg)
     vim.o.columns = 180
@@ -154,6 +172,7 @@ local function run()
     tree()
     directories()
     diagnostics()
+    xcode_formatter()
     check(vim.fn.exists ":MasonLog" == 2, "MasonLog requires opening Mason first")
     require "dap"
     check(vim.fn.exists ":DapVirtualTextToggle" == 2, "DAP virtual text was not initialized")

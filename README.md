@@ -17,9 +17,11 @@ Edit that checkout to change the running config. A separate clone under
 - `make plugins` clones a missing checkout and installs missing editor plugins.
   Existing revisions and local edits are preserved. The Neovim installer works
   from a temporary copy of the lockfile and waits for the required parsers.
-- To update an existing checkout, pull the config changes there, run
-  `:Lazy restore` and restart Neovim. This also applies the move from
-  Treesitter's old `master` branch to `main`.
+- Run `make nvim-update` in macbook-nix to fast-forward the current Neovim
+  branch from `origin`, restore the pinned plugins and match their parser revisions.
+  The command stops on local changes or diverging commits. Rerun it after a
+  network failure, then restart any open Neovim sessions. It does not activate
+  system settings or change Vim or tmux.
 
 ### Standalone
 
@@ -28,6 +30,11 @@ Git bootstraps lazy.nvim and the plugins pinned in `lazy-lock.json`.
 Tree-sitter needs `tree-sitter-cli` 0.26.1 or newer, a C compiler, `tar` and
 `curl`. Use a Nerd Font for icons and `rg` for file and text search.
 Directory search uses `fd`, `fdfind` or Unix `find`.
+
+To update manually, run `git pull --ff-only` in the checkout, then `:Lazy restore`
+and restart Neovim. This also applies the move from Treesitter's old `master`
+branch to `main`. Automatic installs and restores preserve the original pins
+even when interrupted. Use `:Lazy update` to write new plugin versions.
 
 Install language servers, debuggers and formatters through `:Mason` or your
 package manager.
@@ -120,9 +127,10 @@ DAP loads when requested or when Go's debugger integration is needed. DAP reads
   missing helper through go.nvim's own installer.
 - Use `:checkhealth vim.lsp` in a source buffer to inspect language-server setup.
 - Treesitter installs Go, Lua, LuaDoc, printf, Python, Vim and Vimdoc parsers
-  under `stdpath("data")/treesitter`. An interactive first launch installs
-  missing parsers in the background. Use `:TSLog` to investigate failures and
-  `:TSUpdate` to update installed parsers after a plugin update.
+  under `stdpath("data")/treesitter`. The first interactive launch waits for
+  missing parsers so the old grammar cannot be loaded during migration.
+  Ordinary headless commands skip parser downloads. Use `:TSLog` to investigate
+  failures and `:TSUpdate` to update installed parsers after a manual plugin update.
 
 ## Regression checks
 
@@ -131,11 +139,13 @@ The Go integration check requires Go and gopls.
 
 ```sh
 stylua --check .
+nvim --headless -u NONE -i NONE -l tests/bootstrap.lua
 nvim --headless -i NONE -c "luafile tests/editing.lua"
 nvim --headless -i NONE -c "luafile tests/workflows.lua"
 nvim --headless -i NONE -c "luafile tests/go.lua"
 ```
 
-The suites exercise Insert-mode input, completion, pairs, buffer closing,
-directory selection, previews, diagnostics and Go navigation. They work in
-scratch buffers and temporary directories.
+The suites exercise bootstrap retries, lockfile preservation, Insert-mode input,
+completion, pairs, buffer closing, directory selection, previews, diagnostics,
+Xcode discovery and Go navigation. They work in scratch buffers and temporary
+directories. The bootstrap test uses a local Git repository without network access.

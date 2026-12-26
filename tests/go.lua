@@ -52,6 +52,35 @@ local function run()
     api.nvim_buf_set_lines(large, 3, -1, false, { padding })
     api.nvim_exec_autocmds("TextChangedI", { buffer = large })
     assert(not enabled { bufnr = large }, "expanding a file exceeded the gopls limit")
+
+    -- The normalized buffer is smaller than the limit, but the LSP document is one byte over.
+    local header = "package example\r\n\r\n//"
+    local content = header .. string.rep("x", 100001 - #header - 2) .. "\r\n"
+    vim.fn.writefile(vim.split(content, "\n", { plain = true }), "dos.go", "b")
+    vim.cmd.edit "dos.go"
+    local dos = api.nvim_get_current_buf()
+    assert(server().id == client.id and vim.bo.fileformat == "dos", "CRLF fixture did not attach")
+    assert(not enabled { bufnr = dos }, "CRLF escaped the gopls byte limit")
+    api.nvim_buf_set_text(dos, 2, 2, 2, 3, {})
+    api.nvim_exec_autocmds("TextChanged", { buffer = dos })
+    assert(enabled { bufnr = dos }, "the exact 100000-byte limit must be allowed")
+    vim.fn.writefile(vim.split(content:sub(1, -3) .. "x", "\n", { plain = true }), "noeol.go", "b")
+    vim.cmd.edit "noeol.go"
+    assert(server().id == client.id and not vim.bo.eol, "no-EOL fixture did not attach")
+    assert(enabled { bufnr = 0 }, "fixendofline counted a newline that LSP did not send")
+
+    api.nvim_set_current_buf(large)
+    vim.bo.filetype = "text"
+    assert(
+        vim.wait(1000, function()
+            return enabled { bufnr = large } and #vim.lsp.get_clients { name = "gopls", bufnr = large } == 0
+        end),
+        "gopls left semantic tokens disabled after detach"
+    )
+    assert(not vim.treesitter.highlighter.active[large], "Go highlighting survived a switch to plain text")
+    api.nvim_exec_autocmds("TextChanged", { buffer = large })
+    assert(enabled { bufnr = large }, "a stale Go watcher disabled tokens for plain text")
+    assert(#api.nvim_get_autocmds { group = "user_go_tokens", buffer = large } == 0, "stale Go watchers")
     assert(vim.v.errmsg == "", vim.v.errmsg)
 end
 

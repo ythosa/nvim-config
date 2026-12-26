@@ -16,14 +16,26 @@ if not vim.uv.fs_stat(lazypath) then
         end
     end
 
-    -- Lazy restores other plugins from the lockfile, but it must be cloned first.
-    local repo = "https://github.com/folke/lazy.nvim.git"
-    git { "clone", "--filter=blob:none", "--branch=stable", repo, lazypath }
+    local pin
     if vim.fn.filereadable(config.lockfile) == 1 then
         local lock = vim.json.decode(table.concat(vim.fn.readfile(config.lockfile), "\n"))
-        if lock["lazy.nvim"] then
-            git { "-C", lazypath, "checkout", "--detach", lock["lazy.nvim"].commit }
+        pin = lock["lazy.nvim"] and lock["lazy.nvim"].commit
+    end
+
+    -- Only publish a complete checkout. A failed download must be retried on the next launch.
+    vim.fn.mkdir(vim.fs.dirname(lazypath), "p")
+    local staging = assert(vim.uv.fs_mkdtemp(lazypath .. ".XXXXXX"))
+    local ok, err = pcall(function()
+        local repo = "https://github.com/folke/lazy.nvim.git"
+        git { "clone", "--filter=blob:none", "--branch=stable", repo, staging }
+        if pin then
+            git { "-C", staging, "checkout", "--detach", pin }
         end
+        assert(vim.uv.fs_rename(staging, lazypath))
+    end)
+    if not ok then
+        vim.fn.delete(staging, "rf")
+        error(err)
     end
 end
 
