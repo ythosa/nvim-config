@@ -3,20 +3,14 @@ return {
     dependencies = { "nvim-lua/plenary.nvim" },
     cmd = "Telescope",
     opts = function()
-        -- Clone the default Telescope configuration
         local telescope_config = require "telescope.config"
         local vimgrep_arguments = { unpack(telescope_config.values.vimgrep_arguments) }
 
-        -- I want to search in hidden/dot files.
-        table.insert(vimgrep_arguments, "--hidden")
-        -- I don't want to search in the `.git` directory.
-        table.insert(vimgrep_arguments, "--glob")
-        table.insert(vimgrep_arguments, "!**/.git/*")
+        vim.list_extend(vimgrep_arguments, { "--hidden", "--glob", "!.git" })
 
         return {
             defaults = {
                 vimgrep_arguments = vimgrep_arguments,
-                file_ignore_patterns = {},
                 prompt_prefix = "   ",
                 selection_caret = " ",
                 entry_prefix = " ",
@@ -36,7 +30,10 @@ return {
             pickers = {
                 find_files = {
                     hidden = true,
-                    find_command = { "rg", "--files", "--color", "never", "--glob", "!**/.git/*" },
+                    -- Telescope appends flags and search directories to this list in place.
+                    find_command = function()
+                        return { "rg", "--files", "--color", "never", "--glob", "!.git" }
+                    end,
                 },
             },
         }

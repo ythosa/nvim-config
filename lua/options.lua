@@ -37,7 +37,17 @@ vim.diagnostic.config {
         wrap = true, -- Wrap text in floating windows
         max_width = 80, -- Limit the window width
         format = function(diagnostic)
-            return string.format("%s (%s: %s)", diagnostic.message, diagnostic.source, diagnostic.code or "")
+            local details = {}
+            if diagnostic.source and diagnostic.source ~= "" then
+                table.insert(details, diagnostic.source)
+            end
+            if diagnostic.code and diagnostic.code ~= "" then
+                table.insert(details, tostring(diagnostic.code))
+            end
+            if #details == 0 then
+                return diagnostic.message
+            end
+            return diagnostic.message .. " (" .. table.concat(details, ": ") .. ")"
         end,
     },
 }
@@ -60,7 +70,7 @@ o.updatetime = 250
 
 -- go to previous/next line with h,l,left arrow and right arrow
 -- when cursor reaches end/beginning of line
-opt.whichwrap:append "<>[]hl"
+opt.whichwrap:append "<,>,[,],h,l"
 
 -- disable some default providers
 g.loaded_node_provider = 0

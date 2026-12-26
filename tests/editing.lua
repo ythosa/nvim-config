@@ -33,6 +33,36 @@ local scenarios = {
         end,
     },
     {
+        name = "previous completion with Shift-Tab",
+        before = "tes",
+        input = "A",
+        popup = true,
+        action = "<Tab><Tab><S-Tab><CR>",
+        check = function(lines)
+            return #lines == 1 and lines[1] == "testing"
+        end,
+    },
+    {
+        name = "cancel selected completion with Escape",
+        before = "tes",
+        input = "A",
+        popup = true,
+        action = "<Tab><Esc>",
+        check = function(lines)
+            return #lines == 1 and lines[1] == "tes" and vim.fn.mode() == "n"
+        end,
+    },
+    {
+        name = "cancel selected completion with Ctrl-c",
+        before = "tes",
+        input = "A",
+        popup = true,
+        action = "<Tab><C-c>",
+        check = function(lines)
+            return #lines == 1 and lines[1] == "tes" and vim.fn.mode() == "n"
+        end,
+    },
+    {
         name = "paired newline",
         before = "{}",
         input = "a<CR>",
@@ -83,7 +113,7 @@ local function finish(ok, err)
         io.stdout:flush()
         vim.cmd "qa!"
     else
-        vim.api.nvim_err_writeln(err)
+        io.stderr:write(err .. "\n")
         vim.cmd "cquit 1"
     end
 end

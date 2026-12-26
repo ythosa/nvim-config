@@ -102,7 +102,7 @@ return {
     cmd = { "DapContinue", "DapToggleBreakpoint", "DapStepInto", "DapStepOver", "DapStepOut", "DapTerminate" },
     dependencies = {
         "rcarriga/nvim-dap-ui",
-        "theHamsta/nvim-dap-virtual-text",
+        { "theHamsta/nvim-dap-virtual-text", opts = {} },
     },
     config = config,
 }

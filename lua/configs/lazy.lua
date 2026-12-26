@@ -1,4 +1,16 @@
+local lockfile = vim.fn.stdpath "config" .. "/lazy-lock.json"
+if vim.env.MACBOOK_NIX_NVIM_INSTALL == "1" then
+    -- Lazy.install rewrites the lock with the locally installed revisions.
+    -- Keep the checkout intact when macbook-nix installs only missing plugins.
+    local temporary = vim.fn.tempname()
+    if vim.fn.filereadable(lockfile) == 1 then
+        assert(vim.uv.fs_copyfile(lockfile, temporary))
+    end
+    lockfile = temporary
+end
+
 return {
+    lockfile = lockfile,
     defaults = { lazy = true },
 
     ui = {

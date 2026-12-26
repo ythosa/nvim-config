@@ -1,10 +1,10 @@
 return {
     "lukas-reineke/indent-blankline.nvim",
-    event = "BufReadPost", 
+    event = "BufReadPost",
     config = function()
-        require("ibl").setup({
+        require("ibl").setup {
             indent = { char = "│" },
             scope = { enabled = false },
-        })
+        }
     end,
 }
