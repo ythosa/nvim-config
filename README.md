@@ -11,12 +11,6 @@ Tree-sitter needs `tree-sitter-cli` 0.26.1 or newer, a C compiler, `tar` and
 `curl`. Use a Nerd Font for icons and `rg` for file and text search.
 Directory search uses `fd`, `fdfind` or Unix `find`.
 
-To update manually, run `git pull --ff-only` in the checkout. Start a new Neovim
-process with the updated config, run `:Lazy restore` there and restart when it
-finishes. This also applies the move from Treesitter's old `master`
-branch to `main`. Automatic installs and restores preserve the original pins
-even when interrupted. Use `:Lazy update` to write new plugin versions.
-
 Install language servers, debuggers and formatters through `:Mason` or your
 package manager.
 
@@ -28,6 +22,17 @@ The configuration adds Mason's bin directory and `GOBIN` (or `GOPATH/bin`) to
 Neovim's PATH before plugins initialize. Configured language servers start only
 when their executable is available. Restart Neovim after installing a server.
 Opening a Go project does not execute its `.gonvim/init.lua`.
+
+### Manual updates
+
+1. Run `git pull --ff-only` in the checkout.
+2. Open Neovim with the updated config and run `:Lazy restore`.
+3. When the restore finishes, restart Neovim and run `:TSInstallConfigured!`.
+   Wait for it to finish so the parsers match the restored Treesitter version.
+
+These steps also cover the migration from Treesitter's `master` branch to `main`.
+Automatic installs and restores preserve the original pins even when interrupted.
+Use `:Lazy update` to write new plugin versions.
 
 ## Completion and hints
 
