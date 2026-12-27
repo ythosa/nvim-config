@@ -1,36 +1,29 @@
-local lockfile = vim.fn.stdpath "config" .. "/lazy-lock.json"
 local started = false
 
--- Lazy writes every installed revision back, even after a partial restore.
--- Protect the source pins during bootstrap and restore. Explicit updates still persist.
-local function select_lockfile(event)
-    local options = require("lazy.core.config").options
-    -- LazyRestore fires before the write. Switch back only on the next operation.
-    if options.lockfile ~= lockfile then
-        options.lockfile = lockfile
-        -- A retry in this process must reload the pins, not the rewritten table.
-        require("lazy.manage.lock")._loaded = false
-    end
-    if event.match == "LazyDone" then
-        started = true
-    end
-    local bootstrap = event.match == "LazyInstallPre" and (not started or vim.env.MACBOOK_NIX_NVIM_INSTALL == "1")
-    if bootstrap or event.match == "LazyRestorePre" then
-        local temporary = vim.fn.tempname()
-        if vim.fn.filereadable(lockfile) == 1 then
-            assert(vim.uv.fs_copyfile(lockfile, temporary))
-        end
-        options.lockfile = temporary
-    end
-end
-
 vim.api.nvim_create_autocmd("User", {
-    pattern = { "LazyInstallPre", "LazyRestorePre", "LazyUpdatePre", "LazyCleanPre", "LazyDone" },
-    callback = select_lockfile,
+    pattern = { "LazyInstall", "LazyRestore", "LazyDone" },
+    callback = function(event)
+        if event.match == "LazyDone" then
+            started = true
+            return
+        end
+        if event.match == "LazyInstall" and started and vim.env.MACBOOK_NIX_NVIM_INSTALL ~= "1" then
+            return
+        end
+
+        -- Lazy writes all actual revisions after this event, even on failure. Skip
+        -- just that write. Resetting earlier loses the commit selected in the UI.
+        local lock = require "lazy.manage.lock"
+        local update = lock.update
+        lock.update = function()
+            lock.update = update
+            lock._loaded = false
+        end
+    end,
 })
 
 return {
-    lockfile = lockfile,
+    lockfile = vim.fn.stdpath "config" .. "/lazy-lock.json",
     -- Streamed process output bypasses Lazy's task error tracking in headless mode.
     headless = { process = false },
     defaults = { lazy = true },

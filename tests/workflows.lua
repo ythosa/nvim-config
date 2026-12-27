@@ -154,9 +154,12 @@ local function xcode_formatter()
     local unavailable = conform.get_formatter_info "clang-format"
     vim.fn.writefile({ "#!/bin/sh", "echo /usr/bin/true" }, xcrun)
     local recovered = conform.get_formatter_info "clang-format"
+    vim.fn.writefile({ "#!/bin/sh", "echo /usr/bin/false" }, xcrun)
+    local switched = conform.get_formatter_info "clang-format"
     vim.env.PATH = path
     check(not unavailable.available, "unexpected clang-format in an empty toolchain")
     check(recovered.available and recovered.command == "/usr/bin/true", "Xcode lookup did not recover")
+    check(switched.available and switched.command == "/usr/bin/false", "still using the previous Xcode")
 end
 
 local function run()

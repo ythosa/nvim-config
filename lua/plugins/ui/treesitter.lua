@@ -1,12 +1,13 @@
 local parsers = { "go", "lua", "luadoc", "printf", "python", "vim", "vimdoc" }
+local restoring = vim.env.MACBOOK_NIX_NVIM_ACTION == "restore"
 
-local function attach(buf)
+local function attach(buf, unavailable)
     local lang = vim.treesitter.language.get_lang(vim.bo[buf].filetype)
     local active = vim.treesitter.highlighter.active[buf]
     if active and active.tree:lang() ~= lang then
         vim.treesitter.stop(buf)
     end
-    if not lang or not vim.treesitter.language.add(lang) then
+    if not lang or vim.list_contains(unavailable, lang) or not vim.treesitter.language.add(lang) then
         return
     end
 
@@ -21,8 +22,9 @@ end
 return {
     "nvim-treesitter/nvim-treesitter",
     branch = "main",
-    lazy = false,
-    build = ":TSUpdate",
+    -- macbook-nix loads the new plugin and updates its parsers in a fresh process.
+    lazy = restoring,
+    build = not restoring and ":TSUpdate",
     config = function()
         local ts = require "nvim-treesitter"
         if not ts.install then
@@ -37,20 +39,35 @@ return {
         local dir = vim.fn.stdpath "data" .. "/treesitter"
         ts.setup { install_dir = dir }
 
+        local function missing_parsers()
+            local installed = ts.get_installed "parsers"
+            return vim.tbl_filter(function(lang)
+                return not vim.list_contains(installed, lang) or not vim.uv.fs_stat(dir .. "/queries/" .. lang)
+            end, parsers)
+        end
+
         -- Neovim caches languages for the process. Finish migration before FileType
         -- can pick a legacy parser. Ordinary headless commands never download parsers.
         local interactive = #vim.api.nvim_list_uis() > 0
-        if vim.env.MACBOOK_NIX_NVIM_INSTALL == "1" or interactive then
-            local installed = ts.get_installed "parsers"
-            local missing = vim.tbl_filter(function(lang)
-                return not vim.list_contains(installed, lang) or not vim.uv.fs_stat(dir .. "/queries/" .. lang)
-            end, parsers)
+        local installer = vim.env.MACBOOK_NIX_NVIM_INSTALL == "1"
+        local unavailable = {}
+        if installer or interactive then
+            local missing = missing_parsers()
             if #missing > 0 then
                 -- Keep per-parser progress in :TSLog without a startup hit-enter prompt.
-                local ok = vim._with({ silent = interactive }, function()
+                local ok, installed = pcall(vim._with, { silent = interactive }, function()
                     return ts.install(missing, { force = true }):wait(300000)
                 end)
-                assert(ok, "Treesitter parser installation failed. See :TSLog")
+                if not ok or not installed then
+                    unavailable = missing_parsers()
+                    local message = "Treesitter parser installation failed. See :TSLog"
+                    if installer then
+                        error(message)
+                    end
+                    vim.schedule(function()
+                        vim.notify(message, vim.log.levels.ERROR)
+                    end)
+                end
             end
             if vim.env.MACBOOK_NIX_NVIM_ACTION == "update-parsers" then
                 -- A plugin restore can change parser revisions without changing their filenames.
@@ -61,7 +78,7 @@ return {
         vim.api.nvim_create_autocmd("FileType", {
             group = vim.api.nvim_create_augroup("user_treesitter", { clear = true }),
             callback = function(args)
-                attach(args.buf)
+                attach(args.buf, unavailable)
             end,
         })
     end,

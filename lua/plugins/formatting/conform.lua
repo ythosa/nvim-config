@@ -1,17 +1,13 @@
--- Xcode can provide clang-format outside PATH. Retry if the toolchain was unavailable.
-local xcode_formatter
+-- Resolve the active Xcode toolchain each time. It can change during a session.
 local function clang_format()
     if vim.fn.executable "clang-format" == 1 then
         return {}
     end
-    if not xcode_formatter or vim.fn.executable(xcode_formatter) == 0 then
-        local path = vim.fn.systemlist { "xcrun", "--find", "clang-format" }
-        if vim.v.shell_error ~= 0 or not path[1] or vim.fn.executable(path[1]) == 0 then
-            return {}
-        end
-        xcode_formatter = path[1]
+    local path = vim.fn.systemlist { "xcrun", "--find", "clang-format" }
+    if vim.v.shell_error == 0 and path[1] and vim.fn.executable(path[1]) == 1 then
+        return { command = path[1] }
     end
-    return { command = xcode_formatter }
+    return {}
 end
 
 local options = {

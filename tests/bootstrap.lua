@@ -47,29 +47,33 @@ dofile "init.lua"
 assert(vim.g.bootstrap == "pinned", "retry loaded stable instead of the pin")
 
 -- Reproduce Lazy's event order, including the lock write after LazyRestore.
-local options = { lockfile = lockfile }
-local cache = { _loaded = false }
-package.loaded["lazy.core.config"] = { options = options }
+local function write_lock()
+    vim.fn.writefile({ "{}" }, lockfile)
+end
+local cache = { update = write_lock }
 package.loaded["lazy.manage.lock"] = cache
 local function event(name)
     vim.api.nvim_exec_autocmds("User", { pattern = name })
 end
 
 for _, action in ipairs { "LazyInstall", "LazyRestore", "LazyRestore" } do
+    -- The UI writes the selected SHA to the in-memory lock before LazyRestorePre.
+    cache._loaded = true
     event(action .. "Pre")
-    assert(options.lockfile ~= lockfile and not cache._loaded, "stale lock before " .. action)
-    assert(vim.fn.readfile(options.lockfile)[1]:find(wanted), "lost pin before " .. action)
+    assert(cache._loaded, "discarded the selected commit before " .. action)
     event(action)
     vim.wait(10)
-    vim.fn.writefile({ "{}" }, options.lockfile)
-    cache._loaded = true
+    cache.update()
+    assert(not cache._loaded, "stale lock after " .. action)
+    assert(cache.update == write_lock, "explicit updates cannot write pins after " .. action)
+    assert(vim.fn.readfile(lockfile)[1]:find(wanted), "lost pin during " .. action)
     if action == "LazyInstall" then
         event "LazyDone"
     end
 end
-event "LazyUpdatePre"
-assert(options.lockfile == lockfile and not cache._loaded, "explicit updates must use the original lockfile")
-assert(vim.fn.readfile(lockfile)[1]:find(wanted), "install or restore overwrote the desired revision")
+event "LazyInstall"
+cache.update()
+assert(vim.fn.readfile(lockfile)[1] == "{}", "explicit install must write new pins")
 
 -- An ordinary headless invocation has no reason to contact parser repositories.
 local calls = {}
@@ -92,6 +96,10 @@ package.loaded["nvim-treesitter"] = {
     install = task "install",
     update = task "update",
 }
+vim.env.MACBOOK_NIX_NVIM_ACTION = "restore"
+local restore = dofile "lua/plugins/ui/treesitter.lua"
+assert(restore.lazy and not restore.build, "restore could run the previous Treesitter build hook")
+vim.env.MACBOOK_NIX_NVIM_ACTION = nil
 local setup = require("plugins.ui.treesitter").config
 vim.env.MACBOOK_NIX_NVIM_INSTALL = nil
 setup()
@@ -100,5 +108,34 @@ vim.env.MACBOOK_NIX_NVIM_INSTALL = "1"
 vim.env.MACBOOK_NIX_NVIM_ACTION = "update-parsers"
 setup()
 assert(vim.deep_equal(calls, { "install", "update" }), "installer did not wait for parsers")
+package.loaded["nvim-treesitter"].install = function()
+    return {
+        wait = function()
+            return false
+        end,
+    }
+end
+assert(not pcall(setup), "the installer ignored an incomplete parser download")
+vim.env.MACBOOK_NIX_NVIM_INSTALL = nil
+vim.env.MACBOOK_NIX_NVIM_ACTION = nil
+local uis = vim.api.nvim_list_uis
+vim.api.nvim_list_uis = function()
+    return { {} }
+end
+local notify, warning = vim.notify, nil
+vim.notify = function(message)
+    warning = message
+end
+vim.api.nvim_clear_autocmds { group = "user_treesitter" }
+setup()
+vim.api.nvim_list_uis = uis
+assert(
+    vim.wait(1000, function()
+        return warning ~= nil
+    end),
+    "missing parser failure notification"
+)
+vim.notify = notify
+assert(#vim.api.nvim_get_autocmds { group = "user_treesitter", event = "FileType" } == 1, "lost FileType handler")
 vim.fn.delete(root, "rf")
 io.stdout:write "Passed bootstrap, lockfile and parser checks\n"

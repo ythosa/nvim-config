@@ -31,8 +31,9 @@ Tree-sitter needs `tree-sitter-cli` 0.26.1 or newer, a C compiler, `tar` and
 `curl`. Use a Nerd Font for icons and `rg` for file and text search.
 Directory search uses `fd`, `fdfind` or Unix `find`.
 
-To update manually, run `git pull --ff-only` in the checkout, then `:Lazy restore`
-and restart Neovim. This also applies the move from Treesitter's old `master`
+To update manually, run `git pull --ff-only` in the checkout. Start a new Neovim
+process with the updated config, run `:Lazy restore` there and restart when it
+finishes. This also applies the move from Treesitter's old `master`
 branch to `main`. Automatic installs and restores preserve the original pins
 even when interrupted. Use `:Lazy update` to write new plugin versions.
 
