@@ -1,6 +1,6 @@
 return {
     "folke/noice.nvim",
-    lazy = false,
+    event = "UIEnter",
     dependencies = { "MunifTanjim/nui.nvim" },
     opts = {
         lsp = {
@@ -41,13 +41,4 @@ return {
         { "<leader>snd", "<cmd>Noice dismiss<CR>", desc = "dismiss messages" },
         { "<leader>snt", "<cmd>Noice pick<CR>", desc = "find messages" },
     },
-    config = function(_, opts)
-        -- HACK: noice shows messages from before it was enabled,
-        -- but this is not ideal when Lazy is installing plugins,
-        -- so clear the messages in this case.
-        if vim.o.filetype == "lazy" then
-            vim.cmd [[messages clear]]
-        end
-        require("noice").setup(opts)
-    end,
 }

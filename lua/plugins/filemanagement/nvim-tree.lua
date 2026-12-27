@@ -1,6 +1,7 @@
 local config = {
     on_attach = function(bufnr)
         local api = require "nvim-tree.api"
+
         api.map.on_attach.default(bufnr)
 
         local function search(picker)
@@ -11,12 +12,14 @@ local config = {
 
             local path = node.absolute_path
             local dir = vim.fn.isdirectory(path) == 1 and path or vim.fs.dirname(path)
+
             require("telescope.builtin")[picker] { cwd = dir, prompt_title = "Search in " .. dir }
         end
 
         vim.keymap.set("n", "<leader>fft", function()
             search "find_files"
         end, { buffer = bufnr, desc = "find files in selected directory" })
+
         vim.keymap.set("n", "<leader>fwt", function()
             search "live_grep"
         end, { buffer = bufnr, desc = "search text in selected directory" })

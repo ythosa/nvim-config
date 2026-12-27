@@ -3,10 +3,12 @@ local function clang_format()
     if vim.fn.executable "clang-format" == 1 then
         return {}
     end
+
     local path = vim.fn.systemlist { "xcrun", "--find", "clang-format" }
     if vim.v.shell_error == 0 and path[1] and vim.fn.executable(path[1]) == 1 then
         return { command = path[1] }
     end
+
     return {}
 end
 

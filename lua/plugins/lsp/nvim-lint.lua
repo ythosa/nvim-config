@@ -1,8 +1,15 @@
+local function available(linter)
+    local cmd = type(linter.cmd) == "function" and linter.cmd() or linter.cmd
+
+    return vim.fn.executable(cmd) == 1
+end
+
 return {
     "mfussenegger/nvim-lint",
     ft = { "python", "vue" },
     config = function()
         local lint = require "lint"
+
         lint.linters_by_ft = {
             vue = { "eslint_d" },
             python = { "ruff" },
@@ -16,12 +23,7 @@ return {
                 end
 
                 -- Skip missing tools during automatic linting. Manual runs still report errors.
-                lint.try_lint(nil, {
-                    filter = function(linter)
-                        local cmd = type(linter.cmd) == "function" and linter.cmd() or linter.cmd
-                        return vim.fn.executable(cmd) == 1
-                    end,
-                })
+                lint.try_lint(nil, { filter = available })
             end,
         })
 

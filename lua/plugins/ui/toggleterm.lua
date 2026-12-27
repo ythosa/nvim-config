@@ -32,9 +32,11 @@ return {
         },
         on_open = function(term)
             vim.wo[term.window].statuscolumn = ""
+
             if term.direction == "float" and not term.display_name then
                 -- ToggleTerm identifies terminals by buffer name. Only change the window title.
                 term.display_name = "  Terminal #" .. term.id .. " "
+
                 vim.api.nvim_win_set_config(term.window, { title = term.display_name, title_pos = "center" })
             end
         end,

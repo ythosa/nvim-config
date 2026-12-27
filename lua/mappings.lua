@@ -21,16 +21,20 @@ local function scroll(key, delta, page)
             require("neoscroll")[page] { duration = 450 }
         end
     end, { desc = "scroll documentation or page" })
+
     map({ "i", "s" }, key, function()
         if require("noice.lsp").scroll(delta) then
             return ""
         end
+
         if key == "<C-b>" and vim.fn.mode() == "i" then
             return "<Esc>^i"
         end
+
         return key
     end, { expr = true, desc = "scroll documentation" })
 end
+
 scroll("<C-b>", -4, "ctrl_b")
 scroll("<C-f>", 4, "ctrl_f")
 
@@ -107,6 +111,7 @@ map("n", "<leader>v", "<cmd>vsplit<CR>", { desc = "split window vertically" })
 map("n", "<leader>wK", "<cmd>WhichKey <CR>", { desc = "whichkey all keymaps" })
 map("n", "<leader>wk", function()
     local query = vim.fn.input "WhichKey: "
+
     vim.cmd.WhichKey { args = vim.split(query, "%s+", { trimempty = true }), magic = { bar = false } }
 end, { desc = "whichkey query lookup" })
 
@@ -118,6 +123,7 @@ map("n", "<leader>dso", "<cmd> DapStepOver <CR>", { desc = "Dap step over" })
 map("n", "<leader>dst", "<cmd> DapStepOut <CR>", { desc = "Dap step out" })
 map("n", "<leader>dut", function()
     require "dap"
+
     require("dapui").toggle()
 end, { desc = "Dap toggle UI" })
 
@@ -130,14 +136,17 @@ map("n", "<leader>dgt", function()
         vim.notify("Place the cursor in a Go test (*_test.go)", vim.log.levels.WARN)
         return
     end
+
     if not vim.treesitter.get_parser(0, "go") then
         vim.notify("Go debugging requires the Go parser (:TSInstall go)", vim.log.levels.WARN)
         return
     end
+
     if vim.fn.executable "dlv" == 0 then
         vim.notify("Go debugging requires Delve (:MasonInstall delve)", vim.log.levels.WARN)
         return
     end
+
     require("dap-go").debug_test()
 end, { desc = "DapGo debug test" })
 
@@ -147,6 +156,7 @@ local function completion_key(key, popup, fallback)
         return vim.fn.pumvisible() == 1 and popup or fallback or key
     end, { expr = true, silent = true })
 end
+
 completion_key("<Esc>", "<C-e><Esc>")
 completion_key("<C-c>", "<C-e><C-c>")
 completion_key("<Tab>", "<C-n>")
