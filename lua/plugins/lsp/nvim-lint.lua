@@ -1,31 +1,34 @@
-local config = function()
-    local lint = require "lint"
+local function available(linter)
+    local cmd = type(linter.cmd) == "function" and linter.cmd() or linter.cmd
 
-    lint.linters_by_ft = {
-        -- javascript = { "eslint_d" },
-        -- typescript = { "eslint_d" },
-        vue = { "eslint_d" },
-        -- go = { "golangcilint" },
-        python = { "ruff" },
-    }
-
-    local lint_augroup = vim.api.nvim_create_augroup("lint", { clear = true })
-
-    vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "InsertLeave" }, {
-        group = lint_augroup,
-        callback = function()
-            lint.try_lint()
-        end,
-    })
-
-    vim.keymap.set("n", "<leader>li", function()
-        lint.try_lint()
-    end, { desc = "Trigger linting for current file" })
+    return vim.fn.executable(cmd) == 1
 end
 
 return {
     "mfussenegger/nvim-lint",
-    lazy = true,
-    event = { "BufReadPre", "BufNewFile" },
-    config = config,
+    ft = { "python", "vue" },
+    config = function()
+        local lint = require "lint"
+
+        lint.linters_by_ft = {
+            vue = { "eslint_d" },
+            python = { "ruff" },
+        }
+
+        vim.api.nvim_create_autocmd({ "BufEnter", "BufWritePost", "InsertLeave" }, {
+            group = vim.api.nvim_create_augroup("user_lint", { clear = true }),
+            callback = function()
+                if vim.bo.buftype ~= "" or not lint.linters_by_ft[vim.bo.filetype] then
+                    return
+                end
+
+                -- Skip missing tools during automatic linting. Manual runs still report errors.
+                lint.try_lint(nil, { filter = available })
+            end,
+        })
+
+        vim.keymap.set("n", "<leader>li", function()
+            lint.try_lint()
+        end, { desc = "lint current file" })
+    end,
 }

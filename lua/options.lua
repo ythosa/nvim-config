@@ -28,17 +28,33 @@ o.ignorecase = true
 o.smartcase = true
 o.mouse = "a"
 
--- Always show the signcolumn, otherwise it would shift the text each time
--- diagnostics appeared/became resolved
-vim.opt.signcolumn = "yes"
+-- Keep the text in place when diagnostics appear.
+o.signcolumn = "yes"
+
+local function diagnostic_message(diagnostic)
+    local details = {}
+
+    if diagnostic.source and diagnostic.source ~= "" then
+        table.insert(details, diagnostic.source)
+    end
+
+    if diagnostic.code and diagnostic.code ~= "" then
+        table.insert(details, tostring(diagnostic.code))
+    end
+
+    if #details == 0 then
+        return diagnostic.message
+    end
+
+    return diagnostic.message .. " (" .. table.concat(details, ": ") .. ")"
+end
+
 vim.diagnostic.config {
-    virtual_text = false, -- Hide inline diagnostics
+    virtual_text = false,
     float = {
-        wrap = true, -- Wrap text in floating windows
-        max_width = 80, -- Limit the window width
-        format = function(diagnostic)
-            return string.format("%s (%s: %s)", diagnostic.message, diagnostic.source, diagnostic.code or "")
-        end,
+        wrap = true,
+        max_width = 80,
+        format = diagnostic_message,
     },
 }
 
@@ -60,7 +76,7 @@ o.updatetime = 250
 
 -- go to previous/next line with h,l,left arrow and right arrow
 -- when cursor reaches end/beginning of line
-opt.whichwrap:append "<>[]hl"
+opt.whichwrap:append "<,>,[,],h,l"
 
 -- disable some default providers
 g.loaded_node_provider = 0

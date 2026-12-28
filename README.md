@@ -5,12 +5,14 @@ C/C++, Kotlin, JavaScript/TypeScript, HTML/CSS, YAML, Python, Java and Protobuf.
 
 ## Installation
 
-Clone this repository into `~/.config/nvim` and start Neovim. The first launch
-bootstraps lazy.nvim and installs the plugins recorded in `lazy-lock.json`.
+Clone this repository into `${XDG_CONFIG_HOME:-$HOME/.config}/nvim` and start Neovim.
+Git bootstraps lazy.nvim and the plugins pinned in `lazy-lock.json`.
+Tree-sitter needs `tree-sitter-cli` 0.26.1 or newer, a C compiler, `tar` and
+`curl`. Use a Nerd Font for icons and `rg` for file and text search.
+Directory search uses `fd`, `fdfind` or Unix `find`.
 
-A Nerd Font is needed for the configured icons. File and text search use `rg`.
-Language servers, debuggers and formatters are separate tools: install the ones
-needed for your languages through `:Mason` or your existing package manager.
+Install language servers, debuggers and formatters through `:Mason` or your
+package manager.
 
 For Go, the configured tools are `gopls`, `goimports-reviser` and `gofumpt`.
 Debugging also requires Delve (`dlv`). Open Neovim from the Go module's directory
@@ -18,7 +20,19 @@ and save changes before debugging tests. Lua uses `lua-language-server` and `sty
 
 The configuration adds Mason's bin directory and `GOBIN` (or `GOPATH/bin`) to
 Neovim's PATH before plugins initialize. Configured language servers start only
-when their executable is available; restart Neovim after installing a server.
+when their executable is available. Restart Neovim after installing a server.
+Opening a Go project does not execute its `.gonvim/init.lua`.
+
+### Manual updates
+
+1. Run `git pull --ff-only` in the checkout.
+2. Open Neovim with the updated config and run `:Lazy restore`.
+3. When the restore finishes, restart Neovim and run `:TSInstallConfigured!`.
+   Wait for it to finish so the parsers match the restored Treesitter version.
+
+These steps also cover the migration from Treesitter's `master` branch to `main`.
+Automatic installs and restores preserve the original pins even when interrupted.
+Use `:Lazy update` to write new plugin versions.
 
 ## Completion and hints
 
@@ -28,6 +42,9 @@ registers, tags and third-party completion sources are disabled.
 
 Go completion uses case-insensitive prefix matching. This avoids distant fuzzy
 matches, at the cost of no longer matching arbitrary letters inside a name.
+For Go buffers larger than 100,000 bytes, Neovim pauses semantic highlighting
+to stay within the gopls request limit. Tree-sitter highlighting, completion and
+navigation remain available. Smaller buffers in the same project are unaffected.
 
 File/text search and LSP navigation show previews by default. Completion
 documentation and Precognition motion hints are hidden; `Space p` toggles motion
@@ -40,7 +57,7 @@ hints without the noisy `f`/`t` labels. COQ's inline ghost text remains enabled.
 | `Ctrl-y` | Accept the selected completion, or the first suggestion if none is selected |
 | `Ctrl-Space` | Trigger completion manually |
 | `Ctrl-]` | Jump to the next snippet field |
-| `Esc` | Dismiss completion and leave Insert mode |
+| `Esc` / `Ctrl-c` | Cancel a selected suggestion and leave Insert mode |
 | `Space p` | Toggle motion hints |
 
 Enter and Backspace are shared with nvim-autopairs: accepting a completion does
@@ -57,12 +74,17 @@ The leader key is Space.
 | `Space fw` | Search text, including hidden files |
 | `Space fd` / `Space pd` | Select a directory, then search its text / files |
 | `Ctrl-n` | Toggle the file tree |
+| `Space fft` / `Space fwt` in the tree | Find files / text in a directory or in the selected file's parent |
 | `gd` / `gr` / `gi` | LSP definitions / references / implementations in Telescope |
 | `Space ra` / `Space ca` | Rename / code action |
+| `Space tdd` / `Space se` | Toggle inline diagnostics / show a diagnostic float |
 | `Space fm` | Format the current buffer |
+| `Space li` | Lint Python with Ruff or Vue with eslint_d |
 | `Space ch` | Show keybindings with WhichKey |
 | `Ctrl-\` | Toggle the floating terminal |
+| `Space h` / `Space v` | Split the window horizontally / vertically |
 | `Tab` / `Shift-Tab` in Normal mode | Next / previous buffer |
+| `Space x` / `Space bc` | Close current / other buffers, prompting for unsaved edits |
 | `za` / `zR` / `zM` | Toggle / open all / close all indent folds |
 
 Conform formats on save, using an LSP formatter as a fallback when no configured
@@ -90,27 +112,28 @@ DAP loads when requested or when Go's debugger integration is needed. DAP reads
   Manage tool versions explicitly. Individual Go commands may still install a
   missing helper through go.nvim's own installer.
 - Use `:checkhealth vim.lsp` in a source buffer to inspect language-server setup.
-- Treesitter remains on `master`, matching its current configuration API and
-  go.nvim settings. Switching to `main` requires a coordinated configuration
-  migration. Missing configured parsers install asynchronously.
-
-The existing Telescope and COQ setup is retained. Possible later migrations are
-[blink.cmp](https://cmp.saghen.dev/configuration/sources), whose buffer source is
-an LSP fallback by default, or [Snacks picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md)
-to consolidate Telescope and directory selection. These are alternatives, not
-additional completion or picker layers enabled alongside the current ones.
-Native [Neovim LSP completion](https://neovim.io/doc/user/lsp/#lsp-completion)
-also passed the Go comparison, including LSP-provided snippets, but does not
-replace COQ's separate path and snippet-pack sources.
+- Treesitter installs Go, Lua, LuaDoc, printf, Python, Vim and Vimdoc parsers
+  under `stdpath("data")/treesitter`. The first interactive launch waits for
+  missing parsers so the old grammar cannot be loaded during migration.
+  Headless commands skip downloads by default. Run `:TSInstallConfigured` to
+  install missing parsers and `:TSInstallConfigured!` to also update existing
+  ones. Both wait for completion. Use `:TSLog` to investigate failures.
 
 ## Regression checks
 
-After installing the plugins, run this from the configuration directory:
+Run these commands from the installed configuration directory after bootstrap.
+The Go integration check requires Go and gopls.
 
 ```sh
+stylua --check .
+nvim --headless -u NONE -i NONE -l tests/bootstrap.lua
 nvim --headless -i NONE -c "luafile tests/editing.lua"
+nvim --headless -i NONE -c "luafile tests/workflows.lua"
+nvim --headless -i NONE -c "luafile tests/go.lua"
 ```
 
-The checks drive real Insert-mode input: selected and unselected completion,
-Enter, Backspace, paired brackets and quotes, and the existing cursor mappings.
-They use a scratch buffer and do not require a running language server.
+The suites exercise bootstrap retries, lockfile preservation, Insert-mode input,
+completion, pairs, buffer closing, directory selection, previews, diagnostics,
+Xcode discovery and Go navigation. They work in scratch buffers and temporary
+directories. The bootstrap test uses the installed Lazy and Tree-sitter plugins
+with local Git repositories and an offline download fixture.

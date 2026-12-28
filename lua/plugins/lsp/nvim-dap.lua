@@ -1,100 +1,26 @@
 local function config()
-    local dap, dapui = require "dap", require "dapui"
+    local dapui = require "dapui"
+    local listeners = require("dap").listeners.before
 
     dapui.setup {
-        controls = {
-            element = "repl",
-            enabled = true,
-            icons = {
-                disconnect = "",
-                pause = "",
-                play = "",
-                run_last = "",
-                step_back = "",
-                step_into = "",
-                step_out = "",
-                step_over = "",
-                terminate = "",
-            },
-        },
-        element_mappings = {},
-        expand_lines = true,
-        floating = {
-            border = "single",
-            mappings = {
-                close = { "q", "<Esc>" },
-            },
-        },
-        force_buffers = true,
-        icons = {
-            collapsed = "",
-            current_frame = "",
-            expanded = "",
-        },
         layouts = {
-            {
-                elements = {
-                    {
-                        id = "scopes",
-                        size = 0.25,
-                    },
-                    {
-                        id = "breakpoints",
-                        size = 0.25,
-                    },
-                    {
-                        id = "stacks",
-                        size = 0.25,
-                    },
-                    {
-                        id = "watches",
-                        size = 0.25,
-                    },
-                },
-                position = "right",
-                size = 50,
-            },
-            {
-                elements = {
-                    {
-                        id = "repl",
-                        size = 0.5,
-                    },
-                    {
-                        id = "console",
-                        size = 0.5,
-                    },
-                },
-                position = "bottom",
-                size = 10,
-            },
-        },
-        mappings = {
-            edit = "e",
-            expand = { "<CR>", "<2-LeftMouse>" },
-            open = "o",
-            remove = "d",
-            repl = "r",
-            toggle = "t",
-        },
-        render = {
-            indent = 1,
-            max_value_lines = 100,
+            { elements = { "scopes", "breakpoints", "stacks", "watches" }, position = "right", size = 50 },
+            { elements = { "repl", "console" }, position = "bottom", size = 10 },
         },
     }
 
-    dap.listeners.before.attach.dapui_config = function()
+    local function open()
         dapui.open()
     end
-    dap.listeners.before.launch.dapui_config = function()
-        dapui.open()
-    end
-    dap.listeners.before.event_terminated.dapui_config = function()
+
+    local function close()
         dapui.close()
     end
-    dap.listeners.before.event_exited.dapui_config = function()
-        dapui.close()
-    end
+
+    listeners.attach.dapui_config = open
+    listeners.launch.dapui_config = open
+    listeners.event_terminated.dapui_config = close
+    listeners.event_exited.dapui_config = close
 end
 
 return {
@@ -102,7 +28,7 @@ return {
     cmd = { "DapContinue", "DapToggleBreakpoint", "DapStepInto", "DapStepOver", "DapStepOut", "DapTerminate" },
     dependencies = {
         "rcarriga/nvim-dap-ui",
-        "theHamsta/nvim-dap-virtual-text",
+        { "theHamsta/nvim-dap-virtual-text", opts = {} },
     },
     config = config,
 }

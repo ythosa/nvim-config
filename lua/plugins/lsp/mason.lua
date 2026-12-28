@@ -1,5 +1,3 @@
-
-
 local config = {
     PATH = "skip",
 
@@ -16,8 +14,6 @@ local config = {
 
 return {
     "williamboman/mason.nvim",
-    cmd = { "Mason", "MasonInstall", "MasonUpdate" },
-    opts = function()
-        return config
-    end,
+    cmd = { "Mason", "MasonInstall", "MasonUninstall", "MasonUninstallAll", "MasonUpdate", "MasonLog" },
+    opts = config,
 }
